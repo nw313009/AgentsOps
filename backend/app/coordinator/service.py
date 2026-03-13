@@ -21,6 +21,7 @@ from app.coordinator.state import (
     is_run_terminal,
 )
 from app.db.models import Artifact, Attempt, Run, RunEvent
+from app.db.session import get_session
 from app.telemetry import current_span_id, current_trace_id, get_traceparent, get_tracer
 
 log = structlog.get_logger()
@@ -237,12 +238,12 @@ class CoordinatorService:
         )
 
         # Store stdout/stderr as artifacts
-        if stdout:
+        if stdout is not None:
             await self._create_artifact(
                 attempt.run_id, attempt.id, "stdout", f"memory://stdout/{attempt.id}",
                 {"content": stdout[:50_000]},
             )
-        if stderr:
+        if stderr is not None:
             await self._create_artifact(
                 attempt.run_id, attempt.id, "stderr", f"memory://stderr/{attempt.id}",
                 {"content": stderr[:50_000]},
@@ -273,6 +274,10 @@ class CoordinatorService:
                 await self._emit(run.id, attempt.id, event, "coordinator")
 
         await self._s.commit()
+
+        if run and is_run_terminal(run.status):
+            await self._maybe_run_observer(run.id)
+
         await self._s.refresh(attempt)
         return attempt
 
@@ -332,6 +337,9 @@ class CoordinatorService:
 
         await self._s.commit()
 
+        if run and is_run_terminal(run.status):
+            await self._maybe_run_observer(run.id)
+
     # ── Reconciliation ────────────────────────────────────────────────────
 
     async def emit_orphan_detected(
@@ -360,6 +368,18 @@ class CoordinatorService:
                 severity="warning",
                 payload_json={"container_id": container_id},
             )
+
+    # ── Observer ──────────────────────────────────────────────────────────
+
+    async def _maybe_run_observer(self, run_id: uuid.UUID) -> None:
+        """Run observer analysis in a fresh session so it never pollutes the caller."""
+        try:
+            from app.observer.service import ObserverService
+
+            async for session in get_session():
+                await ObserverService(session).analyze(run_id)
+        except Exception:
+            log.exception("coordinator.observer_failed", run_id=str(run_id))
 
     # ── Internals ─────────────────────────────────────────────────────────
 

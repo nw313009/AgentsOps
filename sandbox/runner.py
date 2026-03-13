@@ -45,6 +45,7 @@ def main() -> None:
             "output": captured_stdout.getvalue()[:50_000],
             "error": traceback.format_exc()[:50_000],
         }))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

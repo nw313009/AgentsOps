@@ -53,6 +53,9 @@ class Run(Base):
     artifacts: Mapped[list["Artifact"]] = relationship(
         "Artifact", back_populates="run", cascade="all, delete-orphan"
     )
+    observer_report: Mapped["ObserverReport | None"] = relationship(
+        "ObserverReport", back_populates="run", uselist=False, cascade="all, delete-orphan"
+    )
 
 
 class Attempt(Base):
@@ -141,3 +144,40 @@ class Artifact(Base):
 
     run: Mapped["Run"] = relationship("Run", back_populates="artifacts")
     attempt: Mapped["Attempt | None"] = relationship("Attempt", back_populates="artifacts")
+
+
+class ObserverReport(Base):
+    __tablename__ = "observer_reports"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="uq_observer_reports_run_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False
+    )
+    attempt_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("attempts.id", ondelete="SET NULL"), nullable=True
+    )
+    report_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    classifier_version: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="baseline-1.0"
+    )
+    terminal_run_status: Mapped[str] = mapped_column(String(50), nullable=False)
+    terminal_attempt_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    health_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    failure_category: Mapped[str] = mapped_column(String(50), nullable=False)
+    root_cause_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    recommended_action: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence: Mapped[str] = mapped_column(String(10), nullable=False)
+    evidence_json: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    run: Mapped["Run"] = relationship("Run", back_populates="observer_report")

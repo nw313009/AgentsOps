@@ -129,9 +129,11 @@ export default function RunDetail() {
       </section>
 
       {/* Observer */}
-      <section>
-        <ObserverPanel events={events?.items ?? []} />
-      </section>
+      {run && TERMINAL.has(run.status) && (
+        <section>
+          <ObserverPanel runId={run.id} />
+        </section>
+      )}
 
       {/* Event log */}
       {events && events.items.length > 0 && (

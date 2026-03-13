@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     stale_threshold_seconds: int = 45
     reaper_interval_seconds: int = 15
 
+    # Observer
+    observer_rebuild_enabled: bool = False
+
     # OpenTelemetry
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "agentsops-coordinator"

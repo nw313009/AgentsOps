@@ -67,7 +67,7 @@ app.add_middleware(
 FastAPIInstrumentor.instrument_app(app)
 
 # ── Routers ───────────────────────────────────────────────────────────────
-from app.api import artifacts, attempts, events, health, runs, worker_api  # noqa: E402
+from app.api import artifacts, attempts, events, health, observer, runs, worker_api  # noqa: E402
 
 app.include_router(health.router)
 app.include_router(runs.router, prefix="/v1")
@@ -75,3 +75,4 @@ app.include_router(attempts.router, prefix="/v1")
 app.include_router(events.router, prefix="/v1")
 app.include_router(artifacts.router, prefix="/v1")
 app.include_router(worker_api.router, prefix="/v1")
+app.include_router(observer.router, prefix="/v1")

@@ -75,6 +75,28 @@ export interface ArtifactList {
   total: number;
 }
 
+export interface ObserverReport {
+  id: string;
+  run_id: string;
+  attempt_id: string | null;
+  report_version: number;
+  classifier_version: string;
+  terminal_run_status: string;
+  terminal_attempt_status: string | null;
+  health_status: string;
+  failure_category: string;
+  root_cause_summary: string;
+  recommended_action: string;
+  confidence: string;
+  evidence_json: Array<{
+    kind: string;
+    ref: string;
+    note: string;
+  }>;
+  created_at: string;
+  updated_at: string;
+}
+
 // ── HTTP helper ──────────────────────────────────────────────────────────────
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -122,4 +144,9 @@ export const api = {
   // Artifacts
   listArtifacts: (runId: string) => request<ArtifactList>(`/runs/${runId}/artifacts`),
   getArtifact: (id: string) => request<Artifact>(`/artifacts/${id}`),
+
+  // Observer
+  getObserverReport: (runId: string) => request<ObserverReport>(`/runs/${runId}/observer-report`),
+  rebuildObserverReport: (runId: string) =>
+    request<ObserverReport>(`/runs/${runId}/observer-report/rebuild`, { method: "POST" }),
 };
