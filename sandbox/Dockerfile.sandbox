@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+# Non-root user for security
+RUN useradd -m -u 1000 -s /bin/false sandbox
+
+WORKDIR /app
+
+COPY runner.py .
+RUN chmod 500 runner.py && chown sandbox:sandbox runner.py
+
+USER sandbox
+
+# Label used by reconciler to find sandbox containers
+LABEL agentsops.role=sandbox
+
+ENTRYPOINT ["python", "runner.py"]
