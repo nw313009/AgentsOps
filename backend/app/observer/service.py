@@ -20,9 +20,9 @@ from app.observer.classifier import classify
 from app.observer.schemas import EvidenceItem
 from app.observer.summarizer import summarize
 
-log = structlog.get_logger()
+from app.constants import CLASSIFIER_VERSION
 
-CLASSIFIER_VERSION = "baseline-1.0"
+log = structlog.get_logger()
 
 
 class ObserverService:
@@ -114,6 +114,14 @@ class ObserverService:
             health=str(health),
             category=str(category),
         )
+
+        try:
+            from app.context.lessons import derive_lessons
+            await derive_lessons(self._s, report)
+            await self._s.commit()
+        except Exception:
+            log.exception("observer.derive_lessons_failed", run_id=str(run_id))
+
         return report
 
     # ── Data loaders ──────────────────────────────────────────────────────

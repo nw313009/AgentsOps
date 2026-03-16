@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # Observer
     observer_rebuild_enabled: bool = False
 
+    # Context
+    context_assembly_timeout_seconds: float = 2.0
+    context_rebuild_enabled: bool = False
+
     # OpenTelemetry
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "agentsops-coordinator"

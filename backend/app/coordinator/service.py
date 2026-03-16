@@ -5,6 +5,7 @@ All Postgres writes for domain state go through this service.
 The worker never writes to Postgres directly; it calls Coordinator HTTP endpoints.
 """
 
+import asyncio
 import uuid
 from datetime import datetime, timezone
 
@@ -140,6 +141,8 @@ class CoordinatorService:
         if run and run.status == RunStatus.QUEUED:
             await self._transition_run(run, RunStatus.CONTEXT_LOADING)
             await self._emit(run.id, attempt.id, "context_loading_started", "coordinator")
+
+        await self._assemble_context(attempt.run_id)
 
         await self._emit(
             attempt.run_id, attempt.id, "worker_claimed_attempt", "worker",
@@ -368,6 +371,59 @@ class CoordinatorService:
                 severity="warning",
                 payload_json={"container_id": container_id},
             )
+
+    # ── Context Assembly ──────────────────────────────────────────────────
+
+    async def _assemble_context(self, run_id: uuid.UUID) -> None:
+        """Assemble context pack with timeout. Never raises — failures are swallowed."""
+        from app.config import settings
+
+        try:
+            from app.context.service import ContextService
+            await asyncio.wait_for(
+                ContextService(self._s).assemble_and_persist(run_id),
+                timeout=settings.context_assembly_timeout_seconds,
+            )
+        except asyncio.TimeoutError:
+            log.warning("coordinator.context_assembly_timeout", run_id=str(run_id))
+            await self._emit(
+                run_id, None, "context_assembly_failed", "coordinator",
+                payload_json={"reason": "timeout"},
+            )
+            await self._persist_empty_context_pack(run_id)
+        except Exception:
+            log.exception("coordinator.context_assembly_failed", run_id=str(run_id))
+            await self._emit(
+                run_id, None, "context_assembly_failed", "coordinator",
+                payload_json={"reason": "error"},
+            )
+            await self._persist_empty_context_pack(run_id)
+
+    async def _persist_empty_context_pack(self, run_id: uuid.UUID) -> None:
+        from app.context.schemas import CANONICAL_EMPTY_PACK
+        from app.db.models import ContextPack
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+        from sqlalchemy import func as sa_func
+
+        empty_dict = CANONICAL_EMPTY_PACK.model_dump(mode="json")
+        stmt = pg_insert(ContextPack).values(
+            id=uuid.uuid4(),
+            run_id=run_id,
+            pack_version=1,
+            selector_version="baseline-1.0",
+            summary_text="No context available.",
+            context_json=empty_dict,
+        ).on_conflict_do_update(
+            constraint="uq_context_packs_run_id",
+            set_={
+                "pack_version": ContextPack.pack_version + 1,
+                "selector_version": "baseline-1.0",
+                "summary_text": "No context available.",
+                "context_json": empty_dict,
+                "updated_at": sa_func.now(),
+            },
+        )
+        await self._s.execute(stmt)
 
     # ── Observer ──────────────────────────────────────────────────────────
 

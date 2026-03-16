@@ -1,4 +1,4 @@
-.PHONY: build up down migrate sandbox-image logs logs-worker shell-coordinator bootstrap
+.PHONY: build up down migrate sandbox-image logs logs-worker shell-coordinator bootstrap test
 
 # ── Build & run ───────────────────────────────────────────────────────────────
 build:
@@ -37,6 +37,10 @@ shell-coordinator:
 
 shell-worker:
 	docker compose exec worker bash
+
+# ── Tests ────────────────────────────────────────────────────────────────────
+test:
+	docker compose exec coordinator pytest tests/ -v --tb=short
 
 # ── Full local bootstrap (first run) ─────────────────────────────────────────
 bootstrap: sandbox-image build up

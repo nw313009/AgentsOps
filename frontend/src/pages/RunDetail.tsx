@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import ArtifactsPanel from "../components/ArtifactsPanel";
 import AttemptTimeline from "../components/TaskTimeline";
+import ContextPanel from "../components/ContextPanel";
 import EventTimeline from "../components/EventTimeline";
 import ObserverPanel from "../components/ObserverPanel";
 
@@ -126,6 +127,11 @@ export default function RunDetail() {
       {/* Artifacts (stdout/stderr) */}
       <section>
         <ArtifactsPanel artifacts={artifacts?.items ?? []} />
+      </section>
+
+      {/* Context */}
+      <section>
+        <ContextPanel runId={run.id} />
       </section>
 
       {/* Observer */}

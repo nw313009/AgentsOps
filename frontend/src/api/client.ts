@@ -75,6 +75,43 @@ export interface ArtifactList {
   total: number;
 }
 
+export interface ContextPack {
+  id: string;
+  run_id: string;
+  pack_version: number;
+  selector_version: string;
+  summary_text: string | null;
+  context_json: {
+    pinned_constraints: Array<Record<string, unknown>>;
+    relevant_project_facts: Array<Record<string, unknown>>;
+    relevant_operational_lessons: Array<Record<string, unknown>>;
+    prior_run_refs: Array<{ kind: string; ref: string; note: string }>;
+    observer_refs: Array<{ kind: string; ref: string; note: string }>;
+    assembly_notes: Array<{ kind: string; message: string }>;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MemoryItem {
+  id: string;
+  memory_type: string;
+  scope: string;
+  key: string;
+  value_json: Record<string, unknown>;
+  priority: number;
+  source_run_id: string | null;
+  source_observer_report_id: string | null;
+  is_pinned: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MemoryItemList {
+  items: MemoryItem[];
+  total: number;
+}
+
 export interface ObserverReport {
   id: string;
   run_id: string;
@@ -149,4 +186,17 @@ export const api = {
   getObserverReport: (runId: string) => request<ObserverReport>(`/runs/${runId}/observer-report`),
   rebuildObserverReport: (runId: string) =>
     request<ObserverReport>(`/runs/${runId}/observer-report/rebuild`, { method: "POST" }),
+
+  // Context
+  getContextPack: (runId: string) => request<ContextPack>(`/runs/${runId}/context-pack`),
+  listMemoryItems: (params?: { memory_type?: string; is_pinned?: boolean; scope?: string; limit?: number; offset?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.memory_type) sp.set("memory_type", params.memory_type);
+    if (params?.is_pinned !== undefined) sp.set("is_pinned", String(params.is_pinned));
+    if (params?.scope) sp.set("scope", params.scope);
+    if (params?.limit !== undefined) sp.set("limit", String(params.limit));
+    if (params?.offset !== undefined) sp.set("offset", String(params.offset));
+    const qs = sp.toString();
+    return request<MemoryItemList>(`/memory-items${qs ? `?${qs}` : ""}`);
+  },
 };

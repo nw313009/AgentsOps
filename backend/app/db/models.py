@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -55,6 +56,9 @@ class Run(Base):
     )
     observer_report: Mapped["ObserverReport | None"] = relationship(
         "ObserverReport", back_populates="run", uselist=False, cascade="all, delete-orphan"
+    )
+    context_pack: Mapped["ContextPack | None"] = relationship(
+        "ContextPack", back_populates="run", uselist=False, cascade="all, delete-orphan"
     )
 
 
@@ -181,3 +185,66 @@ class ObserverReport(Base):
     )
 
     run: Mapped["Run"] = relationship("Run", back_populates="observer_report")
+
+
+class ContextPack(Base):
+    __tablename__ = "context_packs"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="uq_context_packs_run_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False
+    )
+    pack_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    selector_version: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="baseline-1.0"
+    )
+    summary_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    context_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    run: Mapped["Run"] = relationship("Run", back_populates="context_pack")
+
+
+class MemoryItem(Base):
+    __tablename__ = "memory_items"
+    __table_args__ = (
+        UniqueConstraint("key", "scope", "memory_type", name="uq_memory_items_key_scope_type"),
+        Index("ix_memory_items_memory_type", "memory_type"),
+        Index("ix_memory_items_scope", "scope"),
+        Index("ix_memory_items_priority", "priority"),
+        Index("ix_memory_items_is_pinned", "is_pinned"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    memory_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    scope: Mapped[str] = mapped_column(String(100), nullable=False)
+    key: Mapped[str] = mapped_column(String(255), nullable=False)
+    value_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    source_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    source_observer_report_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("observer_reports.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
